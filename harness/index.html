@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>BN254 MSM benchmark</title>
+  <style>
+    body { font-family: -apple-system, system-ui, sans-serif; max-width: 1100px; margin: 2em auto; padding: 0 1em; color: #222; }
+    fieldset { margin-bottom: 1em; border: 1px solid #ccc; }
+    legend { padding: 0 0.4em; font-weight: 600; }
+    code { background: #eee; padding: 0.1em 0.3em; border-radius: 3px; font-size: 90%; }
+    table { border-collapse: collapse; width: 100%; margin-top: 0.5em; }
+    th, td { border: 1px solid #ccc; padding: 0.3em 0.6em; text-align: left; font-variant-numeric: tabular-nums; }
+    th { background: #f4f4f4; }
+    tr.status-running td { color: #08a; }
+    tr.status-ok td { color: inherit; }
+    tr.status-error td { color: #a00; }
+    tr.status-unavailable td { color: #888; }
+    .controls > * { margin-right: 1em; }
+    button { padding: 0.4em 1em; font-size: 1em; }
+    .notes { font-size: 85%; color: #555; }
+  </style>
+</head>
+<body>
+  <h1>BN254 MSM benchmark harness</h1>
+  <div id="app"></div>
+  <script type="module" src="/src/main.ts"></script>
+</body>
+</html>

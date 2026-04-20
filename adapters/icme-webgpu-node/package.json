@@ -1,0 +1,13 @@
+{
+  "name": "icme-webgpu-node",
+  "version": "0.0.1",
+  "private": true,
+  "type": "module",
+  "description": "Node-side adapter around ICME-Lab msm-webgpu (BN254 cuZK MSM) driven by Google Dawn via @kmamal/gpu.",
+  "scripts": {
+    "test": "node test-node.mjs"
+  },
+  "dependencies": {
+    "@kmamal/gpu": "0.2.1"
+  }
+}

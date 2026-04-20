@@ -1,0 +1,15 @@
+{
+  "name": "ecc-tests",
+  "private": true,
+  "workspaces": [
+    "harness"
+  ],
+  "scripts": {
+    "dev": "npm -w harness run dev",
+    "build": "npm -w harness run build",
+    "typecheck": "npm -w harness run typecheck"
+  },
+  "devDependencies": {
+    "playwright": "^1.59.1"
+  }
+}

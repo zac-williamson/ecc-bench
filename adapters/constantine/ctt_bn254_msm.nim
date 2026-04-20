@@ -1,0 +1,85 @@
+# Minimal Nim shim exposing BN254 G1 MSM to C-callable ABI.
+# Inputs:
+#   points:  N * 64 bytes, [x_le || y_le] per point, standard form (not Montgomery)
+#   scalars: N * 32 bytes, little-endian scalars (no reduction performed)
+#   n:       number of (scalar, point) pairs
+#   out:     64 bytes, [x_le || y_le]
+#
+# Compiled via `nim c` as a single translation unit. With --nimcache=... and
+# --compileOnly we get the generated C files suitable for emcc linking.
+
+{.push raises: [].}
+
+import
+  constantine/named/algebras,
+  constantine/math/ec_shortweierstrass,
+  constantine/math/arithmetic,
+  constantine/math/elliptic/ec_multi_scalar_mul,
+  constantine/math/io/[io_bigints, io_fields, io_ec],
+  constantine/platforms/abstractions
+
+type
+  BN254G1Aff = EC_ShortW_Aff[Fp[BN254_Snarks], G1]
+  BN254G1Prj = EC_ShortW_Prj[Fp[BN254_Snarks], G1]
+  FpBN = Fp[BN254_Snarks]
+  FrBN = Fr[BN254_Snarks]
+
+proc readFpLE(dst: var FpBN, src: ptr UncheckedArray[byte], off: int) =
+  # 32 bytes little-endian into Fp (standard form, converts to Montgomery internally).
+  var tmp: array[32, byte]
+  for i in 0 ..< 32:
+    tmp[i] = src[off + i]
+  # unmarshal (little-endian bytes)
+  var big: BigInt[254]
+  discard big.unmarshal(tmp, littleEndian)
+  dst.fromBig(big)
+
+proc readFrLE(dst: var FrBN, src: ptr UncheckedArray[byte], off: int) =
+  var tmp: array[32, byte]
+  for i in 0 ..< 32:
+    tmp[i] = src[off + i]
+  var big: BigInt[254]
+  discard big.unmarshal(tmp, littleEndian)
+  dst.fromBig(big)
+
+proc writeFpLE(out_buf: ptr UncheckedArray[byte], off: int, src: FpBN) =
+  var big: BigInt[254]
+  big.fromField(src)
+  var tmp: array[32, byte]
+  discard tmp.marshal(big, littleEndian)
+  for i in 0 ..< 32:
+    out_buf[off + i] = tmp[i]
+
+proc ctt_msm_bn254_g1*(
+    out_xy64: ptr UncheckedArray[byte],
+    points_64N: ptr UncheckedArray[byte],
+    scalars_32N: ptr UncheckedArray[byte],
+    n: csize_t): cint {.exportc, cdecl.} =
+  ## Returns 0 on success, negative on error.
+  if n == 0:
+    # Return neutral: all zero (matches canonical encoding of infinity as (0,0)).
+    for i in 0 ..< 64:
+      out_xy64[i] = 0
+    return 0
+
+  let N = int(n)
+  # Allocate
+  var pts = newSeq[BN254G1Aff](N)
+  var scl = newSeq[FrBN](N)
+
+  for i in 0 ..< N:
+    readFpLE(pts[i].x, points_64N, i * 64)
+    readFpLE(pts[i].y, points_64N, i * 64 + 32)
+    readFrLE(scl[i], scalars_32N, i * 32)
+
+  var r: BN254G1Prj
+  r.multiScalarMul_vartime(scl, pts)
+
+  var aff: BN254G1Aff
+  aff.affine(r)
+
+  writeFpLE(out_xy64, 0, aff.x)
+  writeFpLE(out_xy64, 32, aff.y)
+  return 0
+
+{.pop.}

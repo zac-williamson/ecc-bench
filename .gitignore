@@ -1,0 +1,63 @@
+# Dependencies
+node_modules/
+
+# Build outputs
+dist/
+target/
+.vite/
+
+# Editor / OS
+.DS_Store
+*.log
+package-lock.json.bak
+
+# Pre-generated benchmark vectors (large binary, regenerate with bench/gen-vectors*.mjs)
+harness/public/vectors/
+
+# Constantine adapter build intermediates (regenerable via adapters/constantine/build.sh)
+adapters/constantine/nimcache_native/
+adapters/constantine/nimcache_wasm/
+adapters/constantine/libctt_msm.a
+adapters/constantine-threaded/nimcache_wasm/
+
+# Playwright browsers cache (if any local install)
+.playwright-browsers/
+
+# Cargo artifacts (Rust wasm-pack keeps its pkg/ output; only target/ is excluded)
+Cargo.lock.bak
+
+# Vendor tree pruning — we only need the source paths actually imported by
+# our adapters. The vendored repos ship gigabytes of tests, examples, docs,
+# benchmarks, and unrelated workers (aleo wasm in td-kwj, ethereum kzg test
+# vectors in constantine, etc.) that aren't used here.
+
+# Constantine: keep the math/ / platforms/ / serialization / hashes trees the
+# Nim shim imports; drop tests/examples/benchmarks/media/docs.
+vendor/constantine/tests/
+vendor/constantine/benchmarks/
+vendor/constantine/benchmarks-threadpool/
+vendor/constantine/examples-c/
+vendor/constantine/examples-go/
+vendor/constantine/examples-nim/
+vendor/constantine/examples-threadpool/
+vendor/constantine/metering/
+vendor/constantine/media/
+vendor/constantine/docs/
+vendor/constantine/sage/
+vendor/constantine/bindings/c_curve_descriptions/
+vendor/constantine/research/
+
+# td-kwj-webgpu-msm: keep src/submission/ (the MSM source we actually use);
+# drop unused aleo wasm workers (14 MB) and any build/docs/public artifacts.
+vendor/td-kwj-webgpu-msm/src/workers/
+vendor/td-kwj-webgpu-msm/public/
+vendor/td-kwj-webgpu-msm/build/
+vendor/td-kwj-webgpu-msm/docs/
+vendor/td-kwj-webgpu-msm/.next/
+
+# icme-msm-webgpu: drop its large target/ (already covered by global target/),
+# .github/, and demo HTML assets if any
+vendor/icme-msm-webgpu/.github/
+
+# Stray aleo reference wasm loader in td-kwj (not used by our adapters)
+vendor/td-kwj-webgpu-msm/src/reference/wasm-loader/

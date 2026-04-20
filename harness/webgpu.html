@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>WebGPU MSM benchmark</title>
+  <style>
+    body {
+      font-family: -apple-system, system-ui, sans-serif;
+      max-width: 900px;
+      margin: 2em auto;
+      padding: 0 1em;
+      color: #222;
+      line-height: 1.5;
+    }
+    h1 { margin-bottom: 0.2em; }
+    .intro { color: #555; margin-bottom: 2em; }
+    .card {
+      border: 1px solid #ccc;
+      border-radius: 6px;
+      padding: 1em 1.2em;
+      margin-bottom: 1.2em;
+      background: #fafafa;
+    }
+    .card h2 { margin: 0 0 0.3em; font-size: 1.1em; }
+    .card .meta { color: #666; font-size: 90%; margin-bottom: 0.6em; }
+    .controls { display: flex; gap: 1em; align-items: center; margin: 0.6em 0; }
+    button {
+      padding: 0.5em 1.2em;
+      font-size: 1em;
+      cursor: pointer;
+      border: 1px solid #888;
+      border-radius: 4px;
+      background: #fff;
+    }
+    button:disabled { opacity: 0.5; cursor: wait; }
+    button.danger { background: #fee; border-color: #c00; color: #900; }
+    select { padding: 0.3em 0.5em; font-size: 1em; }
+    .result {
+      font-family: ui-monospace, Menlo, monospace;
+      background: #f4f4f4;
+      border: 1px solid #ddd;
+      padding: 0.6em 0.8em;
+      border-radius: 3px;
+      min-height: 2.2em;
+      white-space: pre-wrap;
+      font-size: 90%;
+    }
+    .error { color: #900; }
+    .ok { color: #060; }
+    .warn {
+      color: #660;
+      background: #ffd;
+      padding: 0.6em 0.8em;
+      border: 1px solid #dc0;
+      border-radius: 3px;
+      margin-bottom: 1em;
+    }
+    code { background: #eee; padding: 0.05em 0.3em; border-radius: 2px; }
+    #gpu-info { font-size: 90%; color: #555; }
+  </style>
+</head>
+<body>
+  <h1>WebGPU MSM benchmark</h1>
+  <p class="intro">
+    Run one MSM at a time. Each button does exactly one run — one warmup + one timed trial — of a single size.
+    Close this tab if anything hangs. The browser's GPU process is sandboxed; a hang takes the tab, not the OS.
+  </p>
+  <div id="warn" class="warn" style="display:none"></div>
+  <div id="gpu-info">Checking WebGPU support…</div>
+
+  <div class="card" id="card-addtwo" style="border-color:#0a0">
+    <h2>Smoke test: add two u32s on GPU <code>[1 workgroup · 1 invocation · 1 dispatch]</code></h2>
+    <div class="meta">
+      The smallest possible WebGPU compute program: one storage buffer, one 12-byte read, one add, one write.
+      If THIS crashes your machine, the issue is below the application layer (GPU driver / Chrome blocklist).
+      If it returns a number, the WebGPU stack is alive and the Penumbra/ICME-Lab crashes were workload-specific.
+    </div>
+    <div class="controls">
+      <label>a: <input id="addtwo-a" type="number" value="42" style="width:6em"></label>
+      <label>b: <input id="addtwo-b" type="number" value="58" style="width:6em"></label>
+      <button id="addtwo-run">Run smoke test</button>
+    </div>
+    <div class="result" id="addtwo-result">—</div>
+  </div>
+
+  <div class="card" id="card-icme">
+    <h2>ICME-Lab msm-webgpu <code>[BN254 · cuZK]</code></h2>
+    <div class="meta">Rust + WGSL, wasm-pack build. Uses the same navigator.gpu the rest of Chrome uses.</div>
+    <div class="controls">
+      <label>Size:
+        <select id="icme-size">
+          <option value="10">2^10</option>
+          <option value="12">2^12</option>
+          <option value="14">2^14</option>
+          <option value="16" selected>2^16</option>
+          <option value="18">2^18</option>
+        </select>
+      </label>
+      <button id="icme-run">Run ICME-Lab</button>
+    </div>
+    <div class="result" id="icme-result">—</div>
+  </div>
+
+  <div class="card" id="card-penumbra">
+    <h2>Penumbra / td-kwj ZPrize 2023 winner <code>[BLS12-377 · cuZK]</code></h2>
+    <div class="meta">
+      Original ZPrize submission source, run directly. Non-apples-to-apples with BN254; use as cross-curve reference.
+      Vendor deps expected at <code>vendor/td-kwj-webgpu-msm/node_modules</code>.
+    </div>
+    <div class="controls">
+      <label>Size:
+        <select id="penumbra-size">
+          <option value="10">2^10</option>
+          <option value="14" selected>2^14</option>
+        </select>
+      </label>
+      <button id="penumbra-run">Run Penumbra</button>
+    </div>
+    <div class="result" id="penumbra-result">—</div>
+  </div>
+
+  <p class="intro" style="margin-top:2em; font-size:90%">
+    Larger BLS12-377 sizes (2^16+) need pre-generated vectors. Run
+    <code>node bench/gen-vectors-bls12_377.mjs 16 18 20</code> and add options to the select above.
+  </p>
+
+  <div class="card" id="card-probes" style="border-color:#90c">
+    <h2>Penumbra pipeline — per-kernel liveness probes <code>[BLS12-377 · cuZK]</code></h2>
+    <div class="meta">
+      Each button compiles one Penumbra compute shader, dispatches it at
+      <code>workgroup_size(1)</code> × 1 workgroup with tiny (N=16) inputs, and reports
+      whether the kernel completed, errored, or timed out (5s cap). Click them
+      <strong>one at a time</strong>. If a button freezes the page, close the tab
+      immediately — the kernel that hangs is the wedging one.
+    </div>
+
+    <div class="controls" style="display:block">
+      <div style="margin-bottom:0.6em">
+        <strong>1. convert-points</strong>
+        <code>convert_point_coords_and_decompose_scalars.template.wgsl</code><br>
+        <button id="probe-convert-points-run">Run convert-points</button>
+      </div>
+      <div class="result" id="probe-convert-points-result">—</div>
+
+      <div style="margin-top:1em;margin-bottom:0.6em">
+        <strong>2. transpose</strong>
+        <code>transpose_serial.wgsl</code> — 64 threads atomic-contending on <code>all_csc_col_ptr</code><br>
+        <button id="probe-transpose-run">Run transpose</button>
+      </div>
+      <div class="result" id="probe-transpose-result">—</div>
+
+      <div style="margin-top:1em;margin-bottom:0.6em">
+        <strong>3. smvp</strong> — primary suspect
+        <code>smvp_bls12_377.template.wgsl</code> — 25+ BigInt locals in add_points, potential Metal register-alloc pressure<br>
+        <button id="probe-smvp-run">Run smvp</button>
+      </div>
+      <div class="result" id="probe-smvp-result">—</div>
+
+      <div style="margin-top:1em;margin-bottom:0.6em">
+        <strong>4. bpr</strong>
+        <code>bpr.template.wgsl</code> — bucket-reduction chain, stage_1<br>
+        <button id="probe-bpr-run">Run bpr</button>
+      </div>
+      <div class="result" id="probe-bpr-result">—</div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/webgpu-main.ts"></script>
+</body>
+</html>

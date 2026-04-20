@@ -1,0 +1,38 @@
+[package]
+name = "jolt-msm-i128-threaded"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# Pins the a16z arkworks-algebra fork (branch `dev/twist-shout`) at the exact
+# revision that Jolt master (a16z/jolt @ HEAD at clone time) consumes via its
+# `[patch.crates-io]` + `Cargo.lock`:
+#
+#   rev = 76bb3a4518928f1ff7f15875f940d614bb9845e6
+#
+# This rev exposes `ark_ec::scalar_mul::variable_base::msm_i128` which is the
+# small-scalar MSM kernel that Jolt's prover dispatches to for i128-valued
+# witness polynomials (see jolt-core/src/msm/mod.rs in a16z/jolt).
+#
+# NOTE: despite its name, `msm_i128` in this fork only supports scalars whose
+# absolute value fits in u64 — there's a `debug_assert!(abs(s) <= u64::MAX)`
+# at ec/src/scalar_mul/variable_base/mod.rs:595. The scalar *container* is
+# i128 but the magnitude is capped at 64 bits. Test vectors must respect this.
+#
+# `default-features = false` is mandatory: the default set enables `ark-ff/asm`
+# (CPU-specific x86_64 asm) which breaks wasm32-unknown-unknown builds.
+[dependencies]
+ark-bn254 = { git = "https://github.com/a16z/arkworks-algebra", rev = "76bb3a4518928f1ff7f15875f940d614bb9845e6", default-features = false, features = ["curve"] }
+ark-ec = { git = "https://github.com/a16z/arkworks-algebra", rev = "76bb3a4518928f1ff7f15875f940d614bb9845e6", default-features = false, features = ["parallel"] }
+ark-ff = { git = "https://github.com/a16z/arkworks-algebra", rev = "76bb3a4518928f1ff7f15875f940d614bb9845e6", default-features = false, features = ["parallel"] }
+ark-serialize = { git = "https://github.com/a16z/arkworks-algebra", rev = "76bb3a4518928f1ff7f15875f940d614bb9845e6", default-features = false }
+
+wasm-bindgen = "0.2"
+wasm-bindgen-rayon = { version = "1.3", features = ["no-bundler"] }
+rayon = "1.8"
+
+[profile.release]
+opt-level = 3
+lto = true
